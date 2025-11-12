@@ -1,0 +1,1433 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel Q&A Assistant - Multi-File Support</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: #1a1a1a;
+            color: #e0e0e0;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+            max-width: 1800px;
+            margin: 0 auto;
+        }
+
+        .chat-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #2a2a2a;
+            border-right: 1px solid #3a3a3a;
+        }
+
+        .chat-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid #3a3a3a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #252525;
+        }
+
+        .chat-header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: #f5f5f5;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .btn {
+            background: #3a3a3a;
+            border: 1px solid #4a4a4a;
+            color: #e0e0e0;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: #4a4a4a;
+            border-color: #5a5a5a;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .files-badge {
+            background: #2d7a4d;
+            color: #4ade80;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .chat-messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 24px;
+        }
+
+        .chat-messages::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .chat-messages::-webkit-scrollbar-track {
+            background: #2a2a2a;
+        }
+
+        .chat-messages::-webkit-scrollbar-thumb {
+            background: #4a4a4a;
+            border-radius: 4px;
+        }
+
+        .message {
+            display: flex;
+            gap: 16px;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .message-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 18px;
+        }
+
+        .user-avatar {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .assistant-avatar {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .message-content {
+            flex: 1;
+            padding-top: 4px;
+        }
+
+        .message-text {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #e0e0e0;
+        }
+
+        .user-message .message-text {
+            background: #3a3a3a;
+            padding: 12px 16px;
+            border-radius: 12px;
+            display: inline-block;
+        }
+
+        .upload-section {
+            background: #333;
+            border: 2px dashed #555;
+            border-radius: 12px;
+            padding: 32px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .upload-section.dragover {
+            border-color: #667eea;
+            background: #3a3a45;
+        }
+
+        .upload-section h2 {
+            font-size: 20px;
+            margin-bottom: 12px;
+            color: #f5f5f5;
+        }
+
+        .upload-section p {
+            color: #999;
+            margin-bottom: 20px;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-input-label {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px 32px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 500;
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: inline-block;
+        }
+
+        .file-input-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .selected-files {
+            margin-top: 16px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            justify-content: center;
+        }
+
+        .file-chip {
+            background: #3a3a3a;
+            border: 1px solid #4a4a4a;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .file-chip-remove {
+            color: #f87171;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .loaded-files-list {
+            margin-top: 16px;
+            background: #252525;
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .loaded-file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #2a2a2a;
+            border-radius: 6px;
+            margin-bottom: 8px;
+        }
+
+        .loaded-file-info {
+            flex: 1;
+        }
+
+        .loaded-file-name {
+            font-weight: 600;
+            color: #f5f5f5;
+            margin-bottom: 4px;
+        }
+
+        .loaded-file-stats {
+            font-size: 12px;
+            color: #999;
+        }
+
+        .loaded-file-delete {
+            background: #4d1a1a;
+            border: 1px solid #7a2d2d;
+            color: #f87171;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.2s;
+        }
+
+        .loaded-file-delete:hover {
+            background: #7a2d2d;
+        }
+
+        .upload-status {
+            margin-top: 16px;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+
+        .upload-status.success {
+            background: #1a4d2e;
+            border: 1px solid #2d7a4d;
+            color: #4ade80;
+        }
+
+        .upload-status.error {
+            background: #4d1a1a;
+            border: 1px solid #7a2d2d;
+            color: #f87171;
+        }
+
+        .upload-status.info {
+            background: #1a3a4d;
+            border: 1px solid #2d5a7a;
+            color: #60a5fa;
+        }
+
+        .results-table {
+            margin-top: 16px;
+            overflow-x: auto;
+        }
+
+        .results-table table {
+            width: 100%;
+            border-collapse: collapse;
+            background: #252525;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .results-table th {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 13px;
+        }
+
+        .results-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #3a3a3a;
+            font-size: 14px;
+            color: #d0d0d0;
+        }
+
+        .results-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .results-table tr:hover {
+            background: #2a2a2a;
+        }
+
+        .followup-questions {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .followup-question {
+            background: #333;
+            border: 1px solid #444;
+            border-radius: 8px;
+            padding: 12px 16px;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .followup-question:hover {
+            background: #3a3a3a;
+            border-color: #667eea;
+        }
+
+        .followup-icon {
+            font-size: 20px;
+        }
+
+        .followup-text strong {
+            display: block;
+            color: #f5f5f5;
+            margin-bottom: 4px;
+        }
+
+        .followup-text small {
+            color: #999;
+            font-size: 12px;
+        }
+
+        .chat-input {
+            padding: 20px 24px;
+            border-top: 1px solid #3a3a3a;
+            background: #252525;
+        }
+
+        .input-container {
+            display: flex;
+            gap: 12px;
+            align-items: flex-end;
+        }
+
+        .input-wrapper {
+            flex: 1;
+            position: relative;
+        }
+
+        .question-input {
+            width: 100%;
+            min-height: 44px;
+            max-height: 200px;
+            padding: 12px 16px;
+            background: #3a3a3a;
+            border: 2px solid #4a4a4a;
+            border-radius: 12px;
+            color: #e0e0e0;
+            font-size: 15px;
+            font-family: inherit;
+            resize: vertical;
+            transition: border-color 0.2s;
+        }
+
+        .question-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .send-button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 12px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .send-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+
+        .send-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .details-panel {
+            width: 400px;
+            background: #252525;
+            border-left: 1px solid #3a3a3a;
+            overflow-y: auto;
+            padding: 24px;
+        }
+
+        .details-panel h2 {
+            font-size: 16px;
+            margin-bottom: 20px;
+            color: #f5f5f5;
+        }
+
+        .detail-section {
+            background: #2a2a2a;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            overflow: hidden;
+        }
+
+        .section-header {
+            padding: 12px 16px;
+            background: #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .section-header:hover {
+            background: #3a3a3a;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            color: #f5f5f5;
+            font-size: 14px;
+        }
+
+        .section-icon {
+            font-size: 16px;
+        }
+
+        .collapse-icon {
+            transition: transform 0.2s;
+        }
+
+        .section-header.collapsed .collapse-icon {
+            transform: rotate(-90deg);
+        }
+
+        .section-content {
+            max-height: 500px;
+            transition: max-height 0.3s ease-out;
+            overflow: hidden;
+        }
+
+        .section-content.collapsed {
+            max-height: 0;
+        }
+
+        .section-body {
+            padding: 16px;
+        }
+
+        .thinking-text {
+            font-size: 13px;
+            color: #b0b0b0;
+            line-height: 1.6;
+            white-space: pre-wrap;
+        }
+
+        .code-block {
+            background: #1a1a1a;
+            border-radius: 6px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            margin: 0;
+            padding: 16px;
+            overflow-x: auto;
+        }
+
+        .code-block code {
+            font-family: 'Monaco', 'Menlo', monospace;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        .confidence-badge {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-weight: 600;
+            text-align: center;
+            font-size: 13px;
+        }
+
+        .confidence-high {
+            background: #1a4d2e;
+            color: #4ade80;
+            border: 1px solid #2d7a4d;
+        }
+
+        .confidence-medium {
+            background: #4d3a1a;
+            color: #fbbf24;
+            border: 1px solid #7a5a2d;
+        }
+
+        .confidence-low {
+            background: #4d1a1a;
+            color: #f87171;
+            border: 1px solid #7a2d2d;
+        }
+
+        .metric {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #3a3a3a;
+            font-size: 13px;
+        }
+
+        .metric:last-child {
+            border-bottom: none;
+        }
+
+        .metric-label {
+            color: #999;
+        }
+
+        .metric-value {
+            color: #f5f5f5;
+            font-weight: 600;
+        }
+
+        .status-indicator {
+            padding: 12px;
+            background: #3a3a3a;
+            border-radius: 6px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid #4a4a4a;
+            border-top-color: #667eea;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #2a2a2a;
+            border-radius: 12px;
+            padding: 32px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .modal-header h2 {
+            font-size: 20px;
+            color: #f5f5f5;
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: #999;
+            font-size: 24px;
+            cursor: pointer;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 16px;
+        }
+
+        .stat-card {
+            background: #333;
+            padding: 16px;
+            border-radius: 8px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #999;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #f5f5f5;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="app-container">
+        <!-- Main Chat Panel -->
+        <div class="chat-panel">
+            <div class="chat-header">
+                <h1>
+                    <span>📊</span>
+                    Multi-File Excel Q&A Assistant
+                </h1>
+                <div class="header-actions">
+                    <div id="filesBadge" class="files-badge" style="display: none;">
+                        📁 <span id="filesCount">0</span> Files
+                    </div>
+                    <button class="btn" onclick="showStatsModal()">📈 Stats</button>
+                    <button class="btn" onclick="showFilesModal()">📂 Files</button>
+                </div>
+            </div>
+
+            <div class="chat-messages" id="chatMessages">
+                <div class="upload-section" id="uploadSection">
+                    <h2>Upload Multiple Excel/CSV Files</h2>
+                    <p>Drag & drop files here or click to browse. You can upload multiple files at once.</p>
+
+                    <div class="file-input-wrapper">
+                        <input type="file" id="fileInput" class="file-input" multiple accept=".csv,.xlsx,.xls"
+                            onchange="handleFileSelection()">
+                        <label for="fileInput" class="file-input-label">
+                            📁 Choose Files
+                        </label>
+                    </div>
+
+                    <div id="selectedFilesContainer" class="selected-files"></div>
+
+                    <div id="uploadButton" style="margin-top: 16px; display: none;">
+                        <button class="btn btn-primary" onclick="uploadFiles()">
+                            ⬆️ Upload <span id="uploadCount">0</span> File(s)
+                        </button>
+                    </div>
+
+                    <div id="uploadStatus"></div>
+                    <div id="loadedFilesList"></div>
+                </div>
+            </div>
+
+            <div class="chat-input">
+                <div class="input-container">
+                    <div class="input-wrapper">
+                        <textarea id="questionInput" class="question-input"
+                            placeholder="Ask a question about your data..." rows="1"></textarea>
+                    </div>
+                    <button id="sendButton" class="send-button" onclick="sendQuestion()">
+                        Send
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Details Panel -->
+        <div class="details-panel">
+            <h2>Processing Details</h2>
+            <div id="detailsContent">
+                <div class="status-indicator">
+                    <span>💡</span>
+                    <span>Upload files to start analyzing</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Stats Modal -->
+    <div id="statsModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📈 System Statistics</h2>
+                <button class="modal-close" onclick="closeStatsModal()">×</button>
+            </div>
+            <div id="statsContent"></div>
+        </div>
+    </div>
+
+    <!-- Files Modal -->
+    <div id="filesModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📂 Loaded Files</h2>
+                <button class="modal-close" onclick="closeFilesModal()">×</button>
+            </div>
+            <div id="filesModalContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const chatMessages = document.getElementById('chatMessages');
+        const questionInput = document.getElementById('questionInput');
+        const sendButton = document.getElementById('sendButton');
+        const detailsContent = document.getElementById('detailsContent');
+        const fileInput = document.getElementById('fileInput');
+        const uploadSection = document.getElementById('uploadSection');
+
+        let isProcessing = false;
+        let currentThinking = '';
+        let currentCode = '';
+        let currentConfidence = null;
+        let selectedFiles = [];
+        let loadedFiles = [];
+
+        // Check for existing loaded files on page load
+        async function checkInitialStatus() {
+            try {
+                const response = await fetch('/status');
+                const data = await response.json();
+
+                if (data.files_loaded) {
+                    // Files are already loaded - update UI
+                    loadedFiles = data.files.map(f => ({
+                        filename: f.filename,
+                        rows: f.rows,
+                        columns: f.columns,
+                        size_mb: f.memory_mb
+                    }));
+
+                    updateFilesBadge(data.total_files);
+                    displayLoadedFiles(loadedFiles);
+
+                    // Show success message
+                    const uploadStatus = document.getElementById('uploadStatus');
+                    uploadStatus.innerHTML = `
+            <div class="upload-status success">
+              ✅ ${data.total_files} file(s) loaded from disk<br>
+              📊 Total: ${data.summary.total_rows.toLocaleString()} rows, ${data.summary.total_columns} columns
+              ${data.summary.common_columns.length > 0 ?
+                            `<br>🔗 Common columns: ${data.summary.common_columns.join(', ')}` : ''}
+              <br><br>
+              💡 You can start asking questions immediately or upload more files!
+            </div>
+          `;
+
+                    console.log('✅ Loaded existing files:', data.files.map(f => f.filename).join(', '));
+                } else {
+                    console.log('📁 No files loaded. Waiting for user upload.');
+                }
+            } catch (error) {
+                console.error('Error checking initial status:', error);
+            }
+        }
+
+        // Call on page load
+        window.addEventListener('DOMContentLoaded', checkInitialStatus);
+
+        // Drag and drop handlers
+        uploadSection.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadSection.classList.add('dragover');
+        });
+
+        uploadSection.addEventListener('dragleave', () => {
+            uploadSection.classList.remove('dragover');
+        });
+
+        uploadSection.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadSection.classList.remove('dragover');
+
+            const files = Array.from(e.dataTransfer.files).filter(f =>
+                f.name.endsWith('.csv') || f.name.endsWith('.xlsx') || f.name.endsWith('.xls')
+            );
+
+            if (files.length > 0) {
+                fileInput.files = e.dataTransfer.files;
+                handleFileSelection();
+            }
+        });
+
+        function handleFileSelection() {
+            selectedFiles = Array.from(fileInput.files);
+            const container = document.getElementById('selectedFilesContainer');
+            const uploadButton = document.getElementById('uploadButton');
+            const uploadCount = document.getElementById('uploadCount');
+
+            if (selectedFiles.length === 0) {
+                container.innerHTML = '';
+                uploadButton.style.display = 'none';
+                return;
+            }
+
+            container.innerHTML = selectedFiles.map((file, index) => `
+        <div class="file-chip">
+          <span>${file.name}</span>
+          <span class="file-chip-remove" onclick="removeSelectedFile(${index})">×</span>
+        </div>
+      `).join('');
+
+            uploadButton.style.display = 'block';
+            uploadCount.textContent = selectedFiles.length;
+        }
+
+        function removeSelectedFile(index) {
+            selectedFiles.splice(index, 1);
+
+            // Update file input
+            const dt = new DataTransfer();
+            selectedFiles.forEach(file => dt.items.add(file));
+            fileInput.files = dt.files;
+
+            handleFileSelection();
+        }
+
+        async function uploadFiles() {
+            if (selectedFiles.length === 0) return;
+
+            const uploadStatus = document.getElementById('uploadStatus');
+            uploadStatus.innerHTML = '<div class="upload-status info">⏳ Uploading files...</div>';
+
+            const formData = new FormData();
+            selectedFiles.forEach(file => formData.append('files', file));
+
+            try {
+                const response = await fetch('/upload', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    uploadStatus.innerHTML = `
+            <div class="upload-status success">
+              ✅ Successfully uploaded ${data.files.length} file(s)<br>
+              📊 Total: ${data.summary.total_rows.toLocaleString()} rows, ${data.summary.total_columns} columns
+              ${data.summary.common_columns.length > 0 ?
+                            `<br>🔗 Common columns: ${data.summary.common_columns.join(', ')}` : ''}
+            </div>
+          `;
+
+                    loadedFiles = data.files;
+                    updateFilesBadge(data.summary.total_files);
+                    displayLoadedFiles(data.files);
+
+                    // Clear selection
+                    selectedFiles = [];
+                    fileInput.value = '';
+                    document.getElementById('selectedFilesContainer').innerHTML = '';
+                    document.getElementById('uploadButton').style.display = 'none';
+
+                } else {
+                    uploadStatus.innerHTML = `<div class="upload-status error">❌ ${data.error}</div>`;
+                }
+            } catch (error) {
+                uploadStatus.innerHTML = `<div class="upload-status error">❌ Error: ${error.message}</div>`;
+            }
+        }
+
+        function updateFilesBadge(count) {
+            const badge = document.getElementById('filesBadge');
+            const filesCount = document.getElementById('filesCount');
+
+            if (count > 0) {
+                badge.style.display = 'flex';
+                filesCount.textContent = count;
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        function displayLoadedFiles(files) {
+            const container = document.getElementById('loadedFilesList');
+
+            if (files.length === 0) {
+                container.innerHTML = '';
+                return;
+            }
+
+            container.innerHTML = `
+        <div class="loaded-files-list">
+          <h3 style="margin-bottom: 12px; color: #f5f5f5;">Loaded Files</h3>
+          ${files.map(file => `
+            <div class="loaded-file-item">
+              <div class="loaded-file-info">
+                <div class="loaded-file-name">📄 ${file.filename}</div>
+                <div class="loaded-file-stats">
+                  ${file.rows.toLocaleString()} rows × ${file.columns} columns (${file.size_mb} MB)
+                </div>
+              </div>
+              <button class="loaded-file-delete" onclick="deleteFile('${file.filename}')">
+                Delete
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+        }
+
+        async function deleteFile(filename) {
+            if (!confirm(`Delete ${filename}?`)) return;
+
+            try {
+                const response = await fetch(`/files/delete/${filename}`, {
+                    method: 'DELETE'
+                });
+
+                const data = await response.json();
+
+                if (response.ok) {
+                    loadedFiles = loadedFiles.filter(f => f.filename !== filename);
+                    displayLoadedFiles(loadedFiles);
+                    updateFilesBadge(data.remaining_files);
+
+                    if (data.remaining_files === 0) {
+                        document.getElementById('uploadStatus').innerHTML = '';
+                    }
+                } else {
+                    alert(`Error: ${data.error}`);
+                }
+            } catch (error) {
+                alert(`Error: ${error.message}`);
+            }
+        }
+
+        async function sendQuestion() {
+            const question = questionInput.value.trim();
+            if (!question || isProcessing) return;
+
+            if (loadedFiles.length === 0) {
+                alert('Please upload at least one file first!');
+                return;
+            }
+
+            isProcessing = true;
+            sendButton.disabled = true;
+
+            // Add user message
+            addMessage(question, 'user');
+            questionInput.value = '';
+
+            // Add assistant message placeholder
+            const assistantMessageId = 'assistant-' + Date.now();
+            addMessage('', 'assistant', assistantMessageId);
+
+            // Reset current state
+            currentThinking = '';
+            currentCode = '';
+            currentConfidence = null;
+
+            updateDetailsPanel('initializing');
+
+            try {
+                const response = await fetch('/ask_stream', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question })
+                });
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    const chunk = decoder.decode(value);
+                    const lines = chunk.split('\n').filter(line => line.trim());
+
+                    for (const line of lines) {
+                        try {
+                            const data = JSON.parse(line);
+                            handleStreamData(data, assistantMessageId);
+                        } catch (e) {
+                            console.error('Error parsing stream data:', e);
+                        }
+                    }
+                }
+            } catch (error) {
+                updateMessageContent(assistantMessageId, `<div class="upload-status error">❌ Error: ${error.message}</div>`);
+            } finally {
+                isProcessing = false;
+                sendButton.disabled = false;
+            }
+        }
+
+        function handleStreamData(data, messageId) {
+            switch (data.type) {
+                case 'status':
+                    updateDetailsPanel('status', data.message);
+                    break;
+                case 'thinking':
+                    currentThinking += data.content;
+                    updateDetailsPanel('thinking', currentThinking);
+                    break;
+                case 'thinking_complete':
+                    updateDetailsPanel('thinking_complete');
+                    break;
+                case 'code':
+                    currentCode += data.content;
+                    updateDetailsPanel('code', currentCode);
+                    break;
+                case 'code_complete':
+                    updateDetailsPanel('code_complete');
+                    highlightCode();
+                    break;
+                case 'confidence':
+                    currentConfidence = data.data;
+                    updateDetailsPanel('confidence', currentConfidence);
+                    break;
+                case 'result':
+                    displayResults(messageId, data);
+                    break;
+                case 'followups':
+                    displayFollowups(messageId, data.questions);
+                    break;
+                case 'error':
+                    updateMessageContent(messageId, `<div class="upload-status error">❌ ${data.message}</div>`);
+                    break;
+                case 'complete':
+                    console.log('Stream complete');
+                    break;
+            }
+        }
+
+        function addMessage(text, role, id) {
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}-message`;
+            if (id) messageDiv.id = id;
+
+            const avatar = role === 'user' ? '👤' : '🤖';
+            const avatarClass = role === 'user' ? 'user-avatar' : 'assistant-avatar';
+
+            messageDiv.innerHTML = `
+        <div class="message-avatar ${avatarClass}">${avatar}</div>
+        <div class="message-content">
+          <div class="message-text">${text || '<span class="spinner"></span>'}</div>
+        </div>
+      `;
+
+            chatMessages.appendChild(messageDiv);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+
+        function updateMessageContent(messageId, content) {
+            const messageElement = document.getElementById(messageId);
+            if (messageElement) {
+                const contentDiv = messageElement.querySelector('.message-text');
+                contentDiv.innerHTML = content;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        }
+
+        function displayResults(messageId, data) {
+            const rows = data.data;
+            const columns = data.columns;
+
+            if (!rows || rows.length === 0) {
+                updateMessageContent(messageId, '<p>No results found.</p>');
+                return;
+            }
+
+            let html = `
+        <div class="results-table">
+          <table>
+            <thead>
+              <tr>${columns.map(col => `<th>${col}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${rows.map(row => `
+                <tr>${columns.map(col => `<td>${row[col] !== null && row[col] !== undefined ? row[col] : '-'}</td>`).join('')}</tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <p style="color: #999; font-size: 13px; margin-top: 12px;">
+          Showing ${rows.length} of ${data.rows} total rows
+        </p>
+      `;
+
+            updateMessageContent(messageId, html);
+        }
+
+        function displayFollowups(messageId, questions) {
+            if (!questions || questions.length === 0) return;
+
+            const messageElement = document.getElementById(messageId);
+            const contentDiv = messageElement.querySelector('.message-content');
+
+            const followupsHtml = `
+        <div class="followup-questions">
+          <p style="color: #999; font-size: 13px; margin-bottom: 8px;">💡 You might also want to ask:</p>
+          ${questions.map(q => `
+            <div class="followup-question" onclick="askFollowup('${q.question.replace(/'/g, "\\'")}')">
+              <span class="followup-icon">${q.icon}</span>
+              <div class="followup-text">
+                <strong>${q.question}</strong>
+                <small>${q.description}</small>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+            contentDiv.innerHTML += followupsHtml;
+        }
+
+        function askFollowup(question) {
+            questionInput.value = question;
+            sendQuestion();
+        }
+
+        function updateDetailsPanel(stage, data) {
+            let html = '';
+
+            if (stage === 'initializing') {
+                html = '<div class="status-indicator active"><span class="spinner"></span> Initializing...</div>';
+            } else if (stage === 'status') {
+                html = `<div class="status-indicator active"><span class="spinner"></span> ${data}</div>`;
+                detailsContent.innerHTML = html + detailsContent.innerHTML;
+                return;
+            }
+
+            html = '';
+
+            if (currentThinking || currentCode) {
+                html += `
+          <div class="detail-section">
+            <div class="section-header">
+              <div class="section-title">
+                <span class="section-icon">ℹ️</span>
+                <span>Processing Status</span>
+              </div>
+            </div>
+            <div class="section-content">
+              <div class="section-body">
+                <div class="status-indicator active">
+                  <span class="spinner"></span>
+                  ${currentCode ? 'Executing code...' : currentThinking ? 'Thinking...' : 'Starting...'}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+            }
+
+            if (currentThinking) {
+                html += `
+          <div class="detail-section">
+            <div class="section-header" onclick="toggleSection(this)">
+              <div class="section-title">
+                <span class="section-icon">🧠</span>
+                <span>Thinking Process</span>
+              </div>
+              <span class="collapse-icon">▼</span>
+            </div>
+            <div class="section-content">
+              <div class="section-body">
+                <div class="thinking-text">${escapeHtml(currentThinking)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+            }
+
+            if (currentCode) {
+                html += `
+          <div class="detail-section">
+            <div class="section-header" onclick="toggleSection(this)">
+              <div class="section-title">
+                <span class="section-icon">💻</span>
+                <span>Generated Code</span>
+              </div>
+              <span class="collapse-icon">▼</span>
+            </div>
+            <div class="section-content">
+              <div class="section-body">
+                <div class="code-block">
+                  <pre><code class="language-python" id="codeBlock">${escapeHtml(currentCode)}</code></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+            }
+
+            if (currentConfidence) {
+                const conf = currentConfidence;
+                const levelClass = `confidence-${conf.level}`;
+
+                html += `
+          <div class="detail-section">
+            <div class="section-header" onclick="toggleSection(this)">
+              <div class="section-title">
+                <span class="section-icon">🎯</span>
+                <span>Confidence Score</span>
+              </div>
+              <span class="collapse-icon">▼</span>
+            </div>
+            <div class="section-content">
+              <div class="section-body">
+                <div class="confidence-badge ${levelClass}">
+                  ${conf.level.toUpperCase()} CONFIDENCE (${(conf.overall * 100).toFixed(0)}%)
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+            }
+
+            detailsContent.innerHTML = html;
+        }
+
+        function toggleSection(header) {
+            header.classList.toggle('collapsed');
+            const content = header.nextElementSibling;
+            content.classList.toggle('collapsed');
+        }
+
+        function highlightCode() {
+            const codeBlock = document.getElementById('codeBlock');
+            if (codeBlock) {
+                hljs.highlightElement(codeBlock);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        async function showStatsModal() {
+            const modal = document.getElementById('statsModal');
+            const content = document.getElementById('statsContent');
+
+            try {
+                const response = await fetch('/history/stats');
+                const stats = await response.json();
+
+                content.innerHTML = `
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Total Queries</div>
+              <div class="stat-value">${stats.total_queries}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Total Accesses</div>
+              <div class="stat-value">${stats.total_accesses}</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Cache Efficiency</div>
+              <div class="stat-value">${stats.cache_efficiency}%</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Avg. Execution Time</div>
+              <div class="stat-value">${stats.avg_execution_time}s</div>
+            </div>
+          </div>
+          <div style="margin-top: 24px;">
+            <button class="btn" onclick="clearHistory()">🗑️ Clear Old History</button>
+          </div>
+        `;
+
+                modal.classList.add('active');
+            } catch (error) {
+                alert('Error loading stats: ' + error.message);
+            }
+        }
+
+        function closeStatsModal() {
+            document.getElementById('statsModal').classList.remove('active');
+        }
+
+        async function showFilesModal() {
+            const modal = document.getElementById('filesModal');
+            const content = document.getElementById('filesModalContent');
+
+            try {
+                const response = await fetch('/files/list');
+                const data = await response.json();
+
+                if (data.files.length === 0) {
+                    content.innerHTML = '<p style="color: #999;">No files loaded</p>';
+                } else {
+                    content.innerHTML = data.files.map(file => `
+            <div class="loaded-file-item">
+              <div class="loaded-file-info">
+                <div class="loaded-file-name">📄 ${file.filename}</div>
+                <div class="loaded-file-stats">
+                  ${file.rows.toLocaleString()} rows × ${file.columns} columns (${file.memory_mb} MB)
+                </div>
+              </div>
+            </div>
+          `).join('');
+                }
+
+                modal.classList.add('active');
+            } catch (error) {
+                alert('Error loading files: ' + error.message);
+            }
+        }
+
+        function closeFilesModal() {
+            document.getElementById('filesModal').classList.remove('active');
+        }
+
+        async function clearHistory() {
+            if (!confirm('Clear query history older than 30 days?')) return;
+
+            try {
+                const response = await fetch('/history/clear', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ days: 30 })
+                });
+
+                const data = await response.json();
+                alert(data.message);
+                closeStatsModal();
+            } catch (error) {
+                alert('Error: ' + error.message);
+            }
+        }
+
+        sendButton.addEventListener('click', sendQuestion);
+        questionInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendQuestion();
+            }
+        });
+
+        console.log('🤖 Multi-File Excel Q&A Assistant loaded');
+    </script>
+</body>
+
+</html>
